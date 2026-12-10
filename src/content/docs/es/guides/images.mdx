@@ -693,11 +693,30 @@ Al usar un [gestor de paquetes estricto](https://pnpm.io/pnpm-vs-npm#npms-flat-t
 </PackageManagerTabs>
 :::
 
+### Configurar `@astrojs/image-napi`
+
+Puedes configurar un servicio de imagen basado en [`@napi-rs/image`](https://image.napi.rs/), una biblioteca de procesamiento de imágenes escrita en Rust. Puede reemplazar a Sharp, por ejemplo, en plataformas donde Sharp no está disponible.
+
+`@napi-rs/image` se ejecuta como un binario nativo, al igual que Sharp. Esto significa que no puede procesar imágenes en runtimes que no admiten binarios nativos. Este servicio también tiene [algunas limitaciones](/es/reference/image-services/napi-rs-image/#limitations) en comparación con Sharp.
+
+Instala [`@astrojs/image-napi`](/es/reference/image-services/napi-rs-image/) y luego pasa `napiImageService()` a la opción [`image.service`](/es/reference/configuration-reference/#imageservice):
+
+```js title="astro.config.mjs" ins={2,5-7}
+import { defineConfig } from 'astro/config';
+import { napiImageService } from '@astrojs/image-napi';
+
+export default defineConfig({
+  image: {
+    service: napiImageService(),
+  },
+});
+```
+
 ### Configurar un servicio de paso a través no-op
 
-Si tu [adaptador](https://astro.build/integrations/?search=&categories%5B%5D=adapters) no es compatible con la optimización de imágenes Sharp integrada de Astro, puedes configurar un servicio de imagen no-op para permitirte usar los componentes `<Image />` y `<Picture />`. Ten en cuenta que Astro no realiza ninguna transformación y procesamiento de imágenes en estos entornos. Sin embargo, aún puedes disfrutar de los otros beneficios de usar `astro:assets`, incluido el desplazamiento acumulativo de diseño (CLS) nulo, el atributo `alt` impuesto y una experiencia de autoría coherente.
+Si tu [adaptador](https://astro.build/integrations/?search=&categories%5B%5D=adapters) no es compatible con el procesamiento de imágenes con Sharp o `@astrojs/image-napi`, puedes configurar un servicio de imagen no-op para permitirte usar los componentes `<Image />` y `<Picture />`. Ten en cuenta que Astro no realiza ninguna transformación y procesamiento de imágenes en estos entornos. Sin embargo, aún puedes disfrutar de los otros beneficios de usar `astro:assets`, incluido el desplazamiento acumulativo de diseño (CLS) nulo, el atributo `alt` impuesto y una experiencia de autoría coherente.
 
-Configura el `passthroughImageService()` para evitar el procesamiento de imágenes de Sharp:
+Configura `passthroughImageService()` para evitar el procesamiento de imágenes:
 
 ```js title="astro.config.mjs" ins={4-6} "passthroughImageService"
 import { defineConfig, passthroughImageService } from 'astro/config';
