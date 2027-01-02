@@ -1,0 +1,238 @@
+---
+title: EmDash y Astro
+description: Añade contenido a tu proyecto de Astro usando EmDash como CMS
+sidebar:
+  label: EmDash
+type: cms
+logo: emdash
+i18nReady: true
+---
+import { Steps } from '@astrojs/starlight/components';
+import PackageManagerTabs from '~/components/tabs/PackageManagerTabs.astro';
+
+[EmDash](https://emdashcms.com/) es un CMS full-stack de código abierto creado específicamente para Astro, que añade contenido respaldado por base de datos, una interfaz de administración, una biblioteca de medios, menús y taxonomías a tu sitio.
+
+:::tip
+Para iniciar un **nuevo proyecto de Astro + EmDash desde cero**, usa la CLI de EmDash para generar un proyecto preconfigurado:
+
+<PackageManagerTabs>
+  <Fragment slot="npm">
+  ```shell
+  npm create emdash@latest
+  ```
+  </Fragment>
+  <Fragment slot="pnpm">
+  ```shell
+  pnpm create emdash@latest
+  ```
+  </Fragment>
+  <Fragment slot="yarn">
+  ```shell
+  yarn create emdash@latest
+  ```
+  </Fragment>
+</PackageManagerTabs>
+:::
+
+## Integrando con Astro
+
+EmDash se ejecuta dentro de tu proyecto de Astro y depende de una base de datos. Puedes acceder a la interfaz de administración en `/_emdash/admin` para editar contenido. Tus páginas lo mostrarán consultando la base de datos mediante [colecciones de contenido en vivo](/es/guides/content-collections/#colecciones-de-contenido-en-vivo).
+
+Esta guía usa el [adaptador de Node.js](/es/guides/integrations-guide/node/) y una base de datos SQLite local. Consulta la [documentación de EmDash para ver la lista de bases de datos compatibles](https://docs.emdashcms.com/deployment/database/).
+
+## Prerrequisitos
+
+- Un proyecto existente de Astro (Astro 6 o posterior) configurado [con un adaptador](/es/guides/on-demand-rendering/) y [`output: "server"`](/es/reference/configuration-reference/#output).
+- Node.js v22.16.0 o superior.
+
+## Instalando dependencias
+
+React impulsa la interfaz de administración de EmDash y es una dependencia obligatoria. Si tu proyecto no usa React, instálalo usando el comando `astro add` de tu gestor de paquetes:
+
+<PackageManagerTabs>
+  <Fragment slot="npm">
+  ```shell
+  npx astro add react
+  ```
+  </Fragment>
+  <Fragment slot="pnpm">
+  ```shell
+  pnpm astro add react
+  ```
+  </Fragment>
+  <Fragment slot="yarn">
+  ```shell
+  yarn astro add react
+  ```
+  </Fragment>
+</PackageManagerTabs>
+
+También necesitas instalar el paquete de EmDash:
+
+<PackageManagerTabs>
+  <Fragment slot="npm">
+  ```shell
+  npm install emdash
+  ```
+  </Fragment>
+  <Fragment slot="pnpm">
+  ```shell
+  pnpm add emdash
+  ```
+  </Fragment>
+  <Fragment slot="yarn">
+  ```shell
+  yarn add emdash
+  ```
+  </Fragment>
+</PackageManagerTabs>
+
+## Añadiendo la integración
+
+Añade la integración `emdash()` a tu archivo de configuración de Astro y configura una base de datos y un backend de almacenamiento de medios:
+
+```js title="astro.config.mjs" ins={4-5, 12-18}
+import { defineConfig } from "astro/config";
+import node from "@astrojs/node";
+import react from "@astrojs/react";
+import emdash, { local } from "emdash/astro";
+import { sqlite } from "emdash/db";
+
+export default defineConfig({
+  output: "server",
+  adapter: node({ mode: "standalone" }),
+  integrations: [
+    react(),
+    emdash({
+      database: sqlite({ url: "file:./data.db" }),
+      storage: local({
+        directory: "./uploads",
+        baseUrl: "/_emdash/api/media/file",
+      }),
+    }),
+  ],
+});
+```
+
+## Añadiendo el loader de colecciones en vivo
+
+Crea un archivo `src/live.config.ts` para que la capa de contenido de Astro pueda resolver el contenido de EmDash:
+
+```ts title="src/live.config.ts"
+import { defineLiveCollection } from "astro:content";
+import { emdashLoader } from "emdash/runtime";
+
+export const collections = {
+  _emdash: defineLiveCollection({ loader: emdashLoader() }),
+};
+```
+
+La colección `_emdash` enruta internamente hacia tus tipos de contenido (p. ej., entradas y páginas). Cualquier colección existente basada en archivos en `src/content.config.ts` seguirá funcionando junto a ella.
+
+## Ejecutando EmDash localmente
+
+EmDash requiere que completes el asistente de configuración antes de probar tus propias páginas. Hasta que se complete la configuración, no habrá contenido publicado y las consultas devolverán resultados vacíos.
+
+<Steps>
+1. Inicia el servidor de desarrollo de Astro para inicializar la base de datos y lanzar la interfaz de administración:
+
+    <PackageManagerTabs>
+      <Fragment slot="npm">
+      ```shell
+      npm run dev
+      ```
+      </Fragment>
+      <Fragment slot="pnpm">
+      ```shell
+      pnpm run dev
+      ```
+      </Fragment>
+      <Fragment slot="yarn">
+      ```shell
+      yarn run dev
+      ```
+      </Fragment>
+    </PackageManagerTabs>
+
+    En la primera ejecución, EmDash crea `data.db` con su esquema y dos colecciones predeterminadas: `pages` y `posts`.
+
+2. Visita `http://localhost:4321/_emdash/admin` en el navegador. EmDash te redirigirá al asistente de configuración.
+
+3. En el paso **Site**, introduce un título para el sitio y un eslogan opcional.
+
+4. En el paso **Account**, introduce tu dirección de correo electrónico y tu nombre. Esto crea la cuenta de administrador.
+
+5. En el paso **Sign In**, protege tu cuenta. Selecciona **Create Passkey** para registrar una llave de acceso (*passkey*) con la autenticación biométrica, clave de seguridad o PIN de tu dispositivo.
+
+6. Inicia sesión con tu nueva llave de acceso para entrar al panel de control.
+</Steps>
+
+## Creando tu primera entrada
+
+<Steps>
+1. En el panel de control, haz clic en el botón **+ Post**.
+
+2. Añade un título y algo de contenido. EmDash almacena el texto enriquecido como [Portable Text](https://github.com/portabletext/portabletext), editado en un editor de bloques. Se genera un slug de URL a partir del título y puede editarse en la barra lateral.
+
+3. Haz clic en **Save** y luego en **Publish**. Solo las entradas publicadas son visibles para los visitantes del sitio.
+</Steps>
+
+## Renderizando contenido de EmDash
+
+Consulta tu contenido con `getEmDashCollection()` y `getEmDashEntry()`. Ambas funciones siguen el patrón de colecciones en vivo y devuelven resultados en tiempo de solicitud, por lo que los cambios publicados aparecen sin necesidad de volver a compilar.
+
+### Mostrando una lista de entradas
+
+El siguiente ejemplo muestra una lista de todos los títulos de las entradas publicadas, cada uno con un enlace a su página individual:
+
+```astro title="src/pages/blog.astro"
+---
+import { getEmDashCollection } from "emdash";
+
+const { entries: posts } = await getEmDashCollection("posts", {
+  status: "published",
+});
+---
+<ul>
+  {posts.map((post) => (
+    <li>
+      <a href={`/posts/${post.data.slug}`}>{post.data.title}</a>
+    </li>
+  ))}
+</ul>
+```
+
+### Mostrando una sola entrada
+
+Para mostrar el contenido de una entrada individual, obtenla mediante su slug y renderiza el contenido de Portable Text con el componente `<PortableText />`:
+
+```astro title="src/pages/posts/[...slug].astro"
+---
+import { getEmDashEntry } from "emdash";
+import { PortableText } from "emdash/ui";
+
+const { slug } = Astro.params;
+const { entry: post } = await getEmDashEntry("posts", slug);
+
+if (!post) {
+  return Astro.redirect("/404");
+}
+---
+<article>
+  <h1>{post.data.title}</h1>
+  <PortableText value={post.data.content} />
+</article>
+```
+
+Consulta la [guía de consultas de EmDash](https://docs.emdashcms.com/guides/querying-content/) para obtener más información sobre filtrado, paginación, vista previa de borradores y edición visual.
+
+## Desplegando EmDash + Astro
+
+EmDash se despliega junto con tu sitio como un único proyecto de Astro. Elige un proveedor de alojamiento compatible con tu adaptador y aprovisiona una base de datos de producción y almacenamiento de medios.
+
+Consulta la [guía de despliegue de EmDash para Node.js](https://docs.emdashcms.com/deployment/nodejs/) y la [guía de despliegue de EmDash para Cloudflare](https://docs.emdashcms.com/deployment/cloudflare/) para ver instrucciones específicas. También puedes visitar las [guías de despliegue](/es/guides/deploy/) de Astro y seguir las instrucciones para desplegar con tu proveedor de alojamiento preferido.
+
+## Recursos Oficiales
+
+- [Documentación de EmDash para desarrolladores de Astro](https://docs.emdashcms.com/coming-from/astro/)
+- [EmDash en GitHub](https://github.com/emdash-cms/emdash)
